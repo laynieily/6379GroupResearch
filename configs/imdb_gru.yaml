@@ -1,6 +1,6 @@
 base: base.yaml
 
-# Needs the IMDB loader in src/softmax_temp/data/imdb.py (currently a stub).
+# Uses the Stanford IMDB dataset through Hugging Face Datasets.
 data:
   name: imdb
   augment: false

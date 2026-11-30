@@ -17,7 +17,7 @@ temperature from the effect of step size. See [`docs/decisions.md`](docs/decisio
 | Training loop, sweep runner, aggregation + plot | Done, smoke-tested on synthetic data |
 | CIFAR-10 + ResNet-18 | Implemented; **run it once with a real download to confirm** |
 | ImageNet + ResNet-50 | Implemented, **untested** (needs a local ImageNet copy) |
-| IMDB + GRU | Model done; **data loader is a stub** (`src/softmax_temp/data/imdb.py`) |
+| IMDB + GRU | Implemented; downloads the Stanford IMDB dataset on first run |
 | Team decisions (grid, optimizer, epochs, ...) | **Placeholders**: see `docs/decisions.md` |
 
 ## Setup
@@ -78,6 +78,17 @@ pytest -q                      # ~15 s, no downloads needed
 ```
 
 Datasets are downloaded into `data/` (gitignored) the first time a real run needs them.
+
+### Google Colab (IMDB)
+
+Open [`notebooks/imdb_colab.ipynb`](notebooks/imdb_colab.ipynb) in Colab (or upload it from
+GitHub), choose a GPU runtime, and run the cells in order. The notebook clones this repository,
+installs the project without replacing Colab's preinstalled PyTorch, downloads the IMDB dataset,
+and supports either a single training run or a configurable sweep using `scripts/run_sweep.py`.
+It can also aggregate metrics, create plots, download the results as a ZIP, and shut down the
+Colab runtime. Training outputs are stored under the Colab runtime's
+`/content/6379GroupResearch/results` directory; change `OUTPUT_DIR` in the notebook if you want
+to save results to mounted Google Drive.
 
 ## Run
 
