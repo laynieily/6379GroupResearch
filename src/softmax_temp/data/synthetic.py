@@ -20,4 +20,13 @@ def build(cfg: dict):
     train = _make(d.get("n_train", 512), means, gen)
     val = _make(d.get("n_val", 128), means, gen)
     test = _make(d.get("n_test", 128), means, gen)
-    return train, val, test, {"num_classes": k, "task": "image"}
+
+    # Shifted test sets: the same test images with increasing extra noise (pipeline check only).
+    shift_sets = {}
+    sh = d.get("shift") or {}
+    if sh.get("enabled", True):
+        x, y = test.tensors
+        for s in sh.get("severities") or [1, 3, 5]:
+            g = torch.Generator().manual_seed(1000 + s)
+            shift_sets[f"noise-s{s}"] = TensorDataset(x + 0.5 * s * torch.randn(x.shape, generator=g), y)
+    return train, val, test, {"num_classes": k, "task": "image", "shift_sets": shift_sets}

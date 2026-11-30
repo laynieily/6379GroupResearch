@@ -1,9 +1,15 @@
 base: base.yaml
 
-# Needs the IMDB loader in src/softmax_temp/data/imdb.py (currently a stub).
+# Needs the IMDB loader in src/softmax_temp/data/imdb.py (in progress on the
+# feat/imdb-dataset-loader branch). For the distribution-shift part of the study the
+# loader should also put a second review domain into info["shift_sets"], e.g.
+#   info["shift_sets"] = {"yelp": <Dataset of (token_ids, label)>}
+# See docs/decisions.md for the contract; no shift set means no shift evaluation.
 data:
   name: imdb
   augment: false
+  shift:
+    enabled: true
 model:
   name: gru
   embed_dim: 128
@@ -19,3 +25,5 @@ optim:
   name: adamw             # note: lr_mode=compensated == fixed for adaptive optimizers
   lr: 1.0e-3
   weight_decay: 1.0e-2
+sweep:
+  lr_grid: [0.0001, 0.0003, 0.001, 0.003, 0.01]

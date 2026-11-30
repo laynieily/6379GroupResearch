@@ -16,3 +16,8 @@ train:
   warmup_epochs: 0
 output:
   dir: results_smoke
+sweep:
+  temperatures: [0.5, 1.0, 4.0]
+  seeds: [0, 1]
+  lr_grid: [0.03, 0.1]
+  logitnorm_taus: [0.04]

@@ -1,12 +1,16 @@
 """Single entry point: one config in, one results folder out.
 
     python -m softmax_temp.train --config configs/cifar10_resnet.yaml \
-        --temp 0.5 --seed 1 --lr-mode compensated
+        --temp 0.5 --seed 1 --lr-mode fixed
 
 Outputs to  <output.dir>/<dataset>/<run_id>/ :
     config.json    resolved config (incl. effective lr)
     history.csv    per-epoch train/val metrics
     metrics.json   final summary (test metrics, epochs-to-target, git hash, ...)
+    logits.npz     per-example logits + labels for val, id_test and every shift set
+                   (input to `softmax_temp.analysis`; disable with output.save_logits=false)
+
+LogitNorm baseline:  --set loss.name=logitnorm --set loss.tau=0.04  (temperature must stay 1).
 """
 from __future__ import annotations
 
@@ -20,9 +24,9 @@ import torch
 
 from .config import load_config
 from .data import build_dataloaders
-from .evaluate import evaluate
+from .evaluate import evaluate, save_logits
 from .models import build_model
-from .temp_softmax import TemperatureSoftmax, scaled_lr
+from .temp_softmax import LogitNormLoss, TemperatureSoftmax, scaled_lr
 from .utils import get_device, git_hash, make_run_id, set_seed, write_json
 
 
@@ -70,7 +74,15 @@ def run(cfg: dict) -> dict | None:
     lr = scaled_lr(base_lr, temperature, lr_mode, cfg["optim"]["name"])
     dataset = cfg["data"]["name"]
 
-    run_id = make_run_id(temperature, seed, lr_mode, base_lr)
+    loss_cfg = cfg.get("loss") or {}
+    loss_name = loss_cfg.get("name", "ce")
+    tau = float(loss_cfg.get("tau", 0.04))
+    if loss_name not in ("ce", "logitnorm"):
+        raise ValueError(f"unknown loss '{loss_name}' (expected 'ce' or 'logitnorm')")
+    if loss_name == "logitnorm" and temperature != 1.0:
+        raise ValueError("loss=logitnorm is controlled by loss.tau; leave temperature at 1.0")
+
+    run_id = make_run_id(temperature, seed, lr_mode, base_lr, loss_name, tau if loss_name == "logitnorm" else None)
     run_dir = Path(cfg["output"]["dir"]) / dataset / run_id
     if (run_dir / "metrics.json").exists() and not cfg["output"].get("overwrite", False):
         print(f"[skip] {run_dir} already has metrics.json")
@@ -81,12 +93,14 @@ def run(cfg: dict) -> dict | None:
     (train_loader, val_loader, test_loader), info = build_dataloaders(cfg, seed)
     model = build_model(cfg, info).to(device)
     tsm = TemperatureSoftmax(temperature)
+    criterion = tsm.loss if loss_name == "ce" else LogitNormLoss(tau)
     optimizer = build_optimizer(model, cfg, lr)
     scheduler = build_scheduler(optimizer, cfg, len(train_loader))
 
     resolved = {**cfg, "effective_lr": lr, "run_id": run_id, "device": str(device)}
     write_json(resolved, run_dir / "config.json")
-    print(f"[run] {dataset} {run_id} | T={temperature:g} lr={lr:g} ({lr_mode}) on {device}")
+    knob = f"T={temperature:g}" if loss_name == "ce" else f"logitnorm tau={tau:g}"
+    print(f"[run] {dataset} {run_id} | {knob} lr={lr:g} ({lr_mode}) on {device}")
 
     tcfg = cfg["train"]
     use_amp = bool(tcfg.get("amp", False)) and device.type == "cuda"
@@ -101,7 +115,7 @@ def run(cfg: dict) -> dict | None:
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
             with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_amp):
                 logits = model(x)
-            loss = tsm.loss(logits.float(), y)
+            loss = criterion(logits.float(), y)
             if not torch.isfinite(loss):
                 diverged = True
                 break
@@ -146,6 +160,8 @@ def run(cfg: dict) -> dict | None:
         "run_id": run_id,
         "dataset": dataset,
         "model": cfg["model"]["name"],
+        "loss": loss_name,
+        "tau": tau if loss_name == "logitnorm" else None,
         "temperature": temperature,
         "seed": seed,
         "lr_mode": lr_mode,
@@ -162,10 +178,16 @@ def run(cfg: dict) -> dict | None:
         "git_hash": git_hash(),
     }
     if not diverged:
-        # Test set is touched exactly once, at the end of training.
+        # Test set is touched exactly once for headline numbers, at the end of training.
         test = evaluate(model, test_loader, device, temperature)
         metrics.update({f"test_{k}": v for k, v in test.items()})
         print(f"[done] test_acc {test['acc']:.4f} nll(T1) {test['nll_T1']:.4f} ece(T1) {test['ece_T1']:.4f}")
+        if cfg["output"].get("save_logits", True):
+            loaders = {"val": val_loader, "id_test": test_loader}
+            loaders.update({f"shift.{n}": l for n, l in info.get("shift_loaders", {}).items()})
+            metrics["eval_sets"] = save_logits(
+                run_dir / "logits.npz", model, device, loaders, cfg["output"].get("logits_dtype", "float32")
+            )
     write_json(metrics, run_dir / "metrics.json")
     return metrics
 
@@ -175,7 +197,7 @@ def parse_args(argv=None):
     p.add_argument("--config", required=True)
     p.add_argument("--temp", type=float, help="softmax temperature T (overrides config)")
     p.add_argument("--seed", type=int)
-    p.add_argument("--lr-mode", choices=["fixed", "compensated"])
+    p.add_argument("--lr-mode", choices=["fixed", "compensated", "tuned"])
     p.add_argument("--set", dest="overrides", action="append", default=[], metavar="KEY=VAL",
                    help="dotted override, e.g. --set optim.lr=0.05 --set train.epochs=2")
     return p.parse_args(argv)

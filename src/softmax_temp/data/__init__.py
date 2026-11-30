@@ -1,4 +1,13 @@
-"""Dataset registry. Each builder returns (train_ds, val_ds, test_ds, info)."""
+"""Dataset registry.
+
+Each builder returns (train_ds, val_ds, test_ds, info). `info` must contain
+`num_classes` and may contain:
+  collate_fn   : custom batching (e.g. padding for text)
+  shift_sets   : {name: Dataset} of distribution-shifted TEST sets (optional).
+                 Image data: generated corruptions (data/corruptions.py).
+                 Text data (IMDB): e.g. {"yelp": <Dataset>}, a second review domain.
+Loaders for the shift sets are added to `info["shift_loaders"]` here.
+"""
 from __future__ import annotations
 
 import torch
@@ -39,4 +48,8 @@ def build_dataloaders(cfg: dict, seed: int):
     train_loader = DataLoader(train_ds, shuffle=True, drop_last=True, generator=g, **kw)
     val_loader = DataLoader(val_ds, shuffle=False, **kw)
     test_loader = DataLoader(test_ds, shuffle=False, **kw)
+    shift_loaders = {
+        n: DataLoader(ds, shuffle=False, **kw) for n, ds in (info.get("shift_sets") or {}).items()
+    }
+    info = {**info, "shift_loaders": shift_loaders}
     return (train_loader, val_loader, test_loader), info

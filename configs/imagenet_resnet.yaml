@@ -1,11 +1,15 @@
 base: base.yaml
 
 # UNTESTED. Set data.root to your ImageNet directory (train/ and val/ subfolders).
+# ImageNet shift sets (ImageNet-C style) are not generated here: they are expensive, so
+# ImageNet is used for the in-distribution part of the study (and as a scale check).
 data:
   name: imagenet
   root: /path/to/imagenet
   download: false
   val_fraction: 0.02
+  shift:
+    enabled: false
 model:
   name: resnet50
 target_acc: 0.60          # (placeholder)
@@ -17,6 +21,10 @@ train:
 optim:
   lr: 0.1
   weight_decay: 1.0e-4
+output:
+  logits_dtype: float16   # 50k x 1000 logits per run: keep files small
 sweep:
-  temperatures: [0.25, 0.5, 1.0, 2.0, 4.0]   # (placeholder) fewer values + 1 seed to fit compute
+  temperatures: [0.5, 1.0, 2.0, 5.0, 10.0]   # (placeholder) fewer values + 1 seed to fit compute
   seeds: [0]
+  lr_grid: [0.03, 0.1, 0.3, 1.0]
+  logitnorm_taus: [0.04]

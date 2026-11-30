@@ -33,8 +33,12 @@ def git_hash() -> str | None:
         return None
 
 
-def make_run_id(temperature: float, seed: int, lr_mode: str, lr: float) -> str:
-    return f"T{temperature:g}_s{seed}_{lr_mode}_lr{lr:g}"
+def make_run_id(
+    temperature: float, seed: int, lr_mode: str, lr: float, loss: str = "ce", tau: float | None = None
+) -> str:
+    """Unique, human-readable run folder name. LogitNorm runs are tagged by tau, not T."""
+    head = f"T{temperature:g}" if loss == "ce" else f"LN{tau:g}"
+    return f"{head}_s{seed}_{lr_mode}_lr{lr:g}"
 
 
 def write_json(obj, path: Path) -> None:
