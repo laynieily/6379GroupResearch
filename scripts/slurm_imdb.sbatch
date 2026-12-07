@@ -1,7 +1,7 @@
 #!/bin/bash
 # IMDB + GRU sweep on a SLURM cluster (same layout as slurm_pilot.sbatch, for configs/imdb_gru.yaml).
-# T in {0.5, 1, 2}, seeds 0-2, LR condition fixed only  ->  3 x 3 = 9 runs, one per array task.
-# (IMDB uses AdamW, for which lr_mode=compensated is identical to fixed, so it is left out.)
+# T in {0.5, 1, 2}, seeds 0-2, LR conditions fixed + compensated  ->  3 x 3 x 2 = 18 runs, one per array task.
+# Note: IMDB uses AdamW, for which lr_mode=compensated currently uses the same LR as fixed.
 #
 # One-time setup on the LOGIN node (compute nodes may have no internet). This caches the
 # Hugging Face IMDB dataset under ./data, where the loader looks for it:
@@ -13,7 +13,7 @@
 # Re-submitting is safe: finished runs are skipped.
 
 #SBATCH --job-name=softmax-imdb
-#SBATCH --array=0-8                 # 9 shards; keep in sync with N_SHARDS below
+#SBATCH --array=0-17                # 18 shards; keep in sync with N_SHARDS below
 #SBATCH --partition=gpul40q         # Cradle L40 GPU partition
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4           # matches train.num_workers: 4
@@ -23,7 +23,7 @@
 #SBATCH --error=logs/%x_%A_%a.err
 
 set -euo pipefail
-N_SHARDS=9
+N_SHARDS=18
 
 cd "${SLURM_SUBMIT_DIR:-.}"
 mkdir -p logs
@@ -39,5 +39,5 @@ python scripts/run_sweep.py \
     --shard "${SLURM_ARRAY_TASK_ID}/${N_SHARDS}" \
     --set 'sweep.temperatures=[0.5,1.0,2.0]' \
     --set 'sweep.seeds=[0,1,2]' \
-    --set 'sweep.lr_modes=[fixed]' \
+    --set 'sweep.lr_modes=[fixed,compensated]' \
     --set 'sweep.logitnorm_taus=[]'
