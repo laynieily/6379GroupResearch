@@ -24,7 +24,7 @@ not just a step-size effect.
 | Confidence-quality analysis (failure prediction, risk-coverage, shift detection, post-hoc scaling) | Done, tested on synthetic data |
 | CIFAR-10 + ResNet-18 | Implemented; a real T=1 run has been done. Shift sets are generated CIFAR-10-C-*style* corruptions |
 | ImageNet + ResNet-50 | Implemented, **untested** (needs a local ImageNet copy) |
-| IMDB + GRU | Implemented; downloads the Stanford IMDB dataset on first run. A second review domain for the shift set is still to do (see `docs/decisions.md`) |
+| IMDB + GRU | Implemented; downloads the Stanford IMDB dataset on first run. Shift set: Yelp Polarity test reviews (see `docs/decisions.md`) |
 | Team decisions (grid, optimizer, epochs, ...) | **Placeholders**: see `docs/decisions.md` |
 
 ## Setup

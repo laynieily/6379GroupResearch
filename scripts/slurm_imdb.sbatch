@@ -4,8 +4,8 @@
 # Note: IMDB uses AdamW, for which lr_mode=compensated currently uses the same LR as fixed.
 #
 # One-time setup on the LOGIN node (compute nodes may have no internet). This caches the
-# Hugging Face IMDB dataset under ./data, where the loader looks for it:
-#   python -c "from datasets import load_dataset; load_dataset('stanfordnlp/imdb', cache_dir='./data')"
+# Hugging Face IMDB and Yelp (shift set) datasets under ./data, where the loader looks for them:
+#   python -c "from datasets import load_dataset as L; L('stanfordnlp/imdb', cache_dir='./data'); L('fancyzhx/yelp_polarity', split='test', cache_dir='./data')"
 #   mkdir -p logs
 #
 # Submit (from the repo root):

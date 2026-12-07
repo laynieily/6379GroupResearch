@@ -11,6 +11,7 @@ from torch.utils.data import Dataset, Subset
 from . import split_indices
 
 TOKEN_RE = re.compile(r"[a-z0-9]+")
+YELP_DATASET = "fancyzhx/yelp_polarity"
 
 
 def _tokenize(text: str) -> list[str]:
@@ -69,4 +70,12 @@ def build(cfg: dict):
         "pad_idx": 0,
         "collate_fn": _collate,
     }
+
+    # Distribution shift (docs/decisions.md): a second review domain, evaluated after training only.
+    # Yelp Polarity test split, tokenized with the IMDB vocabulary; labels 0 = negative, 1 = positive,
+    # the same meaning as IMDB.
+    if (d.get("shift") or {}).get("enabled", False):
+        yelp = load_dataset(YELP_DATASET, split="test", cache_dir=d.get("root"))
+        info["shift_sets"] = {"yelp": _IMDBDataset(yelp, vocabulary)}
+
     return Subset(full_train, train_idx), Subset(full_train, val_idx), test, info
