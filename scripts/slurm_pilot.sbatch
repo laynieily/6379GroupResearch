@@ -21,7 +21,7 @@
 
 #SBATCH --job-name=softmax-pilot
 #SBATCH --array=0-5                 # 6 shards; keep in sync with N_SHARDS below
-#SBATCH --partition=gpu             # CHECK: your cluster's GPU partition name
+#SBATCH --partition=gpul40q         # Cradle L40 GPU partition
 #SBATCH --gres=gpu:1                # CHECK: GPU request syntax
 #SBATCH --cpus-per-task=4           # matches train.num_workers: 4
 #SBATCH --mem=16G
