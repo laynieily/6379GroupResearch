@@ -1,10 +1,8 @@
 base: base.yaml
 
-# Needs the IMDB loader in src/softmax_temp/data/imdb.py (in progress on the
-# feat/imdb-dataset-loader branch). For the distribution-shift part of the study the
-# loader should also put a second review domain into info["shift_sets"], e.g.
-#   info["shift_sets"] = {"yelp": <Dataset of (token_ids, label)>}
-# See docs/decisions.md for the contract; no shift set means no shift evaluation.
+# Uses the Stanford IMDB dataset through Hugging Face Datasets (feat/imdb-dataset-loader).
+# Shift set (data.shift.enabled): the Yelp Polarity test split (38k reviews), tokenized with the
+# IMDB vocabulary and evaluated after training only. See docs/decisions.md.
 data:
   name: imdb
   augment: false

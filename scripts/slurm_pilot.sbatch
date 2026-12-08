@@ -2,11 +2,11 @@
 # Pilot sweep on a SLURM cluster: CIFAR-10 + ResNet-18, T in {0.5, 1, 2}, seeds 0-2,
 # LR conditions fixed + compensated  ->  3 x 3 x 2 = 18 runs, split over 6 array tasks (3 runs each).
 #
-# CHECK --time after the first task finishes (3 h is a guess).
+# ADJUST the lines marked CHECK for your cluster (partition, GPU request, module/venv).
 #
 # One-time setup on the LOGIN node (compute nodes often have no internet):
 #   cd <repo> && git checkout feat/research-design-analysis
-#   (create the `softmax` conda env with Python 3.11 and `pip install -e ".[dev]"`; see the setup steps)
+#   python -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"   # or your usual install
 #   python -c "import torchvision; torchvision.datasets.CIFAR10('./data', download=True)"
 #   mkdir -p logs
 #
@@ -20,9 +20,9 @@
 # Re-submitting is safe: finished runs are skipped.
 
 #SBATCH --job-name=softmax-pilot
-#SBATCH --array=0-5%2               # 6 shards, at most 2 running at once (be polite on shared GPUs); keep 0-5 in sync with N_SHARDS
-#SBATCH --partition=gpul40q         # Cradle GPU partitions: gpul40q, kimq (may be restricted), gpua30q (down)
-#SBATCH --gres=gpu:1
+#SBATCH --array=0-5                 # 6 shards; keep in sync with N_SHARDS below
+#SBATCH --partition=gpul40q         # Cradle L40 GPU partition
+#SBATCH --gres=gpu:1                # CHECK: GPU request syntax
 #SBATCH --cpus-per-task=4           # matches train.num_workers: 4
 #SBATCH --mem=16G
 #SBATCH --time=03:00:00             # CHECK: ~3 runs per task; raise if your GPU is slow
@@ -34,9 +34,8 @@ N_SHARDS=6
 
 cd "${SLURM_SUBMIT_DIR:-.}"
 mkdir -p logs
-# Python comes from a personal Miniconda env named `softmax` (system Python is 3.6, too old)
-source "$HOME/miniconda3/bin/activate"
-conda activate softmax
+# CHECK: load whatever your cluster needs, e.g. `module load python cuda`
+source .venv/bin/activate
 
 echo "host=$(hostname) shard=${SLURM_ARRAY_TASK_ID}/${N_SHARDS} commit=$(git rev-parse --short HEAD)"
 nvidia-smi -L || true

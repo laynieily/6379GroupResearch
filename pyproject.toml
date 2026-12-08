@@ -6,10 +6,11 @@ build-backend = "setuptools.build_meta"
 name = "softmax-temp"
 version = "0.1.0"
 description = "Studying how softmax temperature affects learning efficiency, accuracy, and calibration in ResNets and GRUs."
-requires-python = ">=3.10"
+requires-python = ">=3.9"
 dependencies = [
     "torch",
     "torchvision",
+    "datasets",
     "numpy",
     "pandas",
     "pyyaml",
